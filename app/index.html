@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>Home TV</title><style>
+*{box-sizing:border-box;margin:0}html,body{height:100%;background:#0d1b1e;color:#f3efe4;font-family:"Samsung Arabic",Tahoma,sans-serif;overflow:hidden}
+.w{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;justify-content:center;padding:0 10vw}
+h1{font-size:7vh;color:#b9c7bf;font-weight:normal}#m{font-size:9vh;font-weight:bold;line-height:1.4;margin:2vh 0}
+#c{font-size:24vh;font-weight:bold;color:#e9b44c;direction:ltr;text-align:right;letter-spacing:.06em;line-height:1.1}#s{font-size:4vh;color:#b9c7bf;line-height:1.7}
+</style></head><body><div class="w"><h1>شاشة البيت</h1><div id="m">بيشتغل…</div><div id="c"></div><div id="s"></div></div><script>
+function $(i){return document.getElementById(i)}var n=0;
+function go(){var x=new XMLHttpRequest();x.open("GET","http://127.0.0.1:8095/");x.timeout=4000;
+x.onload=function(){var d;try{d=JSON.parse(x.responseText)}catch(e){return}n=0;$("c").textContent="";
+if(d.relay=="not set up"){$("m").textContent="لسه عنوان السيرفر مش متظبط";$("s").textContent=""}
+else if(d.code&&d.relay=="connected"){$("m").textContent="قول لكلود الكود ده";$("c").textContent=d.code;$("s").textContent="الكود بيتغير كل ربع ساعة"}
+else if(d.relay=="connected"){$("m").textContent="كلود متوصل بالشاشة";$("s").textContent="تقدر ترجع للقنوات بزرار Exit، والبرنامج هيفضل شغال"}
+else{$("m").textContent="بيحاول يتصل بالنت…";$("s").textContent=d.error||""}};
+x.onerror=x.ontimeout=function(){if(++n>5){$("m").textContent="البرنامج الداخلي مش شغال";$("s").textContent="اقفل TizenBrew وافتحه تاني"}};x.send()}
+go();setInterval(go,2000);
+</script></body></html>

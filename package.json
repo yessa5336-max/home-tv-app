@@ -1,0 +1,11 @@
+{
+  "name": "home-tv-app",
+  "version": "1.0.0",
+  "description": "Lets the owner of this Samsung TV control it from their own private relay.",
+  "license": "MIT",
+  "packageType": "app",
+  "appName": "Home TV",
+  "appPath": "app/index.html",
+  "serviceFile": "service/service.js",
+  "keys": []
+}
