@@ -179,7 +179,7 @@
             request(8080, '/ws/apps/YouTube', 'POST', { 'Content-Type': 'text/plain; charset=utf-8', 'Origin': 'https://www.youtube.com', 'Content-Length': b.length }, b, function (e, r) { if (e) return cb(e); if (r.status >= 300) return cb(new Error('YouTube answered ' + r.status)); cb(null, 'ok'); });
         },
         info: function (a, cb) {
-            request(8001, '/api/v2/', 'GET', null, null, function (e, r) { if (e) return cb(e); try { var d = JSON.parse(r.body).device || {}; cb(null, { model: d.modelName, power: d.PowerState || 'on', remoteAllowed: !!state.tvToken }); } catch (x) { cb(x); } });
+            request(8001, '/api/v2/', 'GET', null, null, function (e, r) { if (e) return cb(e); try { var d = JSON.parse(r.body).device || {}; cb(null, { model: d.modelName, power: d.PowerState || 'on', remoteAllowed: !!state.tvToken, ip: d.ip || hosts().filter(function (h) { return h !== '127.0.0.1'; })[0] || null }); } catch (x) { cb(x); } });
         }
     };
 

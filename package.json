@@ -1,6 +1,6 @@
 {
   "name": "home-tv-app",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Lets the owner of this Samsung TV control it from their own private relay.",
   "license": "MIT",
   "packageType": "app",
