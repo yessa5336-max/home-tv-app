@@ -21,6 +21,12 @@
 
     var info = { relay: 'connecting', paired: false, code: null, error: null, last: null };
 
+    // short start-up log kept on the TV (times and connection results only), to see what happened while the relay was out of reach
+    var LOG_FILE = STATE_FILE.replace(/\.json$/, '') + '.log.json', log = [];
+    try { log = JSON.parse(fs.readFileSync(LOG_FILE, 'utf8')) || []; } catch (e) { log = []; }
+    function note(t) { log.push(new Date().toISOString().slice(5, 19) + ' ' + t); log = log.slice(-24); try { fs.writeFileSync(LOG_FILE, JSON.stringify(log)); } catch (e) { } }
+    note('start, process up ' + Math.round(process.uptime()) + 's, pid ' + process.pid);
+
     // TizenBrew 2.0.5 saves its "autolaunch for services" choice as text holding the full name, but at start-up it needs a list
     // of short names, so the choice never works. Write the form it reads; everything else in its settings stays as it is.
     var TB_CONFIG = test ? test.tb : '/home/owner/share/tizenbrewConfig.json', auto = false;
@@ -28,13 +34,14 @@
         try {
             var c = JSON.parse(fs.readFileSync(TB_CONFIG, 'utf8')), list = c.autoLaunchServiceList;
             var me = (c.modules || []).filter(function (m) { return /\/home-tv-app(@[^\/]*)?$/.test(m); })[0];
+            note('TizenBrew modules ' + JSON.stringify(c.modules) + ' services ' + JSON.stringify(list) + ' module ' + JSON.stringify(c.autoLaunchModule));
             if (!me) return;
             var short = function (m) { return m.indexOf('gh/') === 0 || m.indexOf('npm/') === 0 ? m.substring(m.indexOf('/') + 1) : m; };
             var want = (Array.isArray(list) ? list : list ? [String(list)] : []).map(short);
             if (want.indexOf(short(me)) < 0) want.push(short(me));
             if (JSON.stringify(want) !== JSON.stringify(list)) { c.autoLaunchServiceList = want; fs.writeFileSync(TB_CONFIG, JSON.stringify(c, null, 4)); }
             auto = true;
-        } catch (e) { info.error = 'autostart: ' + e.message; }
+        } catch (e) { info.error = 'autostart: ' + e.message; note(info.error); }
     }
     autostart();
 
@@ -196,7 +203,7 @@
             request(8080, '/ws/apps/YouTube', 'POST', { 'Content-Type': 'text/plain; charset=utf-8', 'Origin': 'https://www.youtube.com', 'Content-Length': b.length }, b, function (e, r) { if (e) return cb(e); if (r.status >= 300) return cb(new Error('YouTube answered ' + r.status)); cb(null, 'ok'); });
         },
         info: function (a, cb) {
-            request(8001, '/api/v2/', 'GET', null, null, function (e, r) { if (e) return cb(e); try { var d = JSON.parse(r.body).device || {}; cb(null, { model: d.modelName, power: d.PowerState || 'on', remoteAllowed: !!state.tvToken, auto: auto, ip: d.ip || hosts().filter(function (h) { return h !== '127.0.0.1'; })[0] || null }); } catch (x) { cb(x); } });
+            request(8001, '/api/v2/', 'GET', null, null, function (e, r) { if (e) return cb(e); try { var d = JSON.parse(r.body).device || {}; cb(null, { model: d.modelName, power: d.PowerState || 'on', remoteAllowed: !!state.tvToken, auto: auto, log: log, ip: d.ip || hosts().filter(function (h) { return h !== '127.0.0.1'; })[0] || null }); } catch (x) { cb(x); } });
         }
     };
 
@@ -208,7 +215,7 @@
         info.relay = 'connecting';
         var c = wsOpen({ host: u.hostname, port: +(u.port || (secure ? 443 : 80)), secure: secure, ca: CA, path: '/tv', headers: { Authorization: 'Bearer ' + state.secret } }, function (ev, data) {
             if (ev === 'open') {
-                tries = 0; info.relay = 'connected'; info.error = null; heard = Date.now();
+                note('relay connected'); tries = 0; info.relay = 'connected'; info.error = null; heard = Date.now();
                 beat = setInterval(function () { if (Date.now() - heard > 80000) return c.close(); c.send('ping'); }, 30000);
             } else if (ev === 'message') {
                 heard = Date.now(); if (data === 'pong') return;
@@ -221,7 +228,7 @@
                     try { OPS[m.op](m.args || {}, reply); } catch (e) { reply(e); }
                 }
             } else {
-                clearInterval(beat); info.relay = 'reconnecting'; info.error = String(data);
+                if (tries < 3) note('relay lost: ' + String(data).slice(0, 80)); clearInterval(beat); info.relay = 'reconnecting'; info.error = String(data);
                 setTimeout(connect, Math.min(60000, 2000 * Math.pow(2, Math.min(tries++, 5))) + Math.floor(Math.random() * 1000));
             }
         });
