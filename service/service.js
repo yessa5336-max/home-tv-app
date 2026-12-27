@@ -21,6 +21,23 @@
 
     var info = { relay: 'connecting', paired: false, code: null, error: null, last: null };
 
+    // TizenBrew 2.0.5 saves its "autolaunch for services" choice as text holding the full name, but at start-up it needs a list
+    // of short names, so the choice never works. Write the form it reads; everything else in its settings stays as it is.
+    var TB_CONFIG = test ? test.tb : '/home/owner/share/tizenbrewConfig.json', auto = false;
+    function autostart() {
+        try {
+            var c = JSON.parse(fs.readFileSync(TB_CONFIG, 'utf8')), list = c.autoLaunchServiceList;
+            var me = (c.modules || []).filter(function (m) { return /\/home-tv-app(@[^\/]*)?$/.test(m); })[0];
+            if (!me) return;
+            var short = function (m) { return m.indexOf('gh/') === 0 || m.indexOf('npm/') === 0 ? m.substring(m.indexOf('/') + 1) : m; };
+            var want = (Array.isArray(list) ? list : list ? [String(list)] : []).map(short);
+            if (want.indexOf(short(me)) < 0) want.push(short(me));
+            if (JSON.stringify(want) !== JSON.stringify(list)) { c.autoLaunchServiceList = want; fs.writeFileSync(TB_CONFIG, JSON.stringify(c, null, 4)); }
+            auto = true;
+        } catch (e) { info.error = 'autostart: ' + e.message; }
+    }
+    autostart();
+
     // ---------- small WebSocket client over tls/net ----------
     function wsOpen(o, cb) { // o: {host, port, secure, path, headers, ca, insecure}; cb(event, data)
         var opts = { host: o.host, port: o.port }, sock, buf = new Buffer(0), up = false, dead = false, parts = [];
@@ -179,7 +196,7 @@
             request(8080, '/ws/apps/YouTube', 'POST', { 'Content-Type': 'text/plain; charset=utf-8', 'Origin': 'https://www.youtube.com', 'Content-Length': b.length }, b, function (e, r) { if (e) return cb(e); if (r.status >= 300) return cb(new Error('YouTube answered ' + r.status)); cb(null, 'ok'); });
         },
         info: function (a, cb) {
-            request(8001, '/api/v2/', 'GET', null, null, function (e, r) { if (e) return cb(e); try { var d = JSON.parse(r.body).device || {}; cb(null, { model: d.modelName, power: d.PowerState || 'on', remoteAllowed: !!state.tvToken, ip: d.ip || hosts().filter(function (h) { return h !== '127.0.0.1'; })[0] || null }); } catch (x) { cb(x); } });
+            request(8001, '/api/v2/', 'GET', null, null, function (e, r) { if (e) return cb(e); try { var d = JSON.parse(r.body).device || {}; cb(null, { model: d.modelName, power: d.PowerState || 'on', remoteAllowed: !!state.tvToken, auto: auto, ip: d.ip || hosts().filter(function (h) { return h !== '127.0.0.1'; })[0] || null }); } catch (x) { cb(x); } });
         }
     };
 
